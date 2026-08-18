@@ -30,41 +30,60 @@ whatever buffer was current. This package adds only:
 
 - =FFmpeg= (for recording).
 - A C++ compiler + =CMake= (whisper.cpp builds automatically on first run).
-- [[https://github.com/natrys/whisper.el][whisper.el]] installed and on =load-path=.
-- [[https://github.com/xenodium/agent-shell][agent-shell]] installed.
-- *macOS*: grant Emacs microphone permission, or recording fails silently.
+- [[https://github.com/natrys/whisper.el][whisper.el]] and [[https://github.com/xenodium/agent-shell][agent-shell]] -- both pulled from GitHub by the Install step below.
+- *macOS*: grant microphone permission, or recording fails silently.
   See the [[https://github.com/natrys/whisper.el/wiki/MacOS-Configuration#grant-emacs-permission-to-use-mic][whisper.el wiki]].
+
+  macOS grants the mic to the *responsible app*, not to =ffmpeg=. With a GUI
+  =Emacs.app=, grant it there. If you can't -- an unsigned/ad-hoc Emacs build,
+  or MDM restrictions -- run Emacs *inside iTerm2* instead: every process
+  iTerm2 launches inherits iTerm2's mic permission, so you grant it once to
+  iTerm2 and dictation just works.
+
+  Trigger iTerm2's consent popup by opening the mic once. Paste this in iTerm2:
+
+  #+begin_src sh
+  # find your mic's index (look under "AVFoundation audio devices")
+  ffmpeg -f avfoundation -list_devices true -i ""
+
+  # open that index (here :1) for 1s -- macOS now asks iTerm2 for the mic
+  ffmpeg -f avfoundation -i ":1" -t 1 -y /tmp/mic-permission-test.wav
+  #+end_src
+
+  Listing devices alone does /not/ prompt; you must actually open the device.
+  Approve once, and Emacs launched from that iTerm2 can record.
 
 * Install
 
-Clone this folder somewhere on your =load-path=, then:
+For Doom Emacs. Declare the packages in =packages.el= -- all three pulled
+straight from GitHub (=agent-shell= and =whisper.el= are required; see
+Prerequisites):
 
 #+begin_src elisp
-(use-package whisper
-  :vc (:url "https://github.com/natrys/whisper.el" :branch "master")
-  :config
-  (setopt whisper-model "base.en"
-          whisper-language "en"
-          whisper-return-cursor 'end))   ; leave cursor after dictated text
-
-(use-package agent-shell-whisper
-  :load-path "path/to/agent-shell-whisper"
-  :after agent-shell
-  :config (agent-shell-whisper-setup))   ; installs default keys
-#+end_src
-
-Doom users can instead add to =packages.el=:
-
-#+begin_src elisp
+;; packages.el
+(package! agent-shell :recipe (:host github :repo "xenodium/agent-shell"))
 (package! whisper :recipe (:host github :repo "natrys/whisper.el"))
-(package! agent-shell-whisper :recipe (:local-repo "path/to/agent-shell-whisper"))
+(package! agent-shell-whisper
+  :recipe (:host github :repo "wandersoncferreira/agent-shell-whisper"))
 #+end_src
 
-and in =config.el=:
+Run =doom sync=, then configure in =config.el=:
 
 #+begin_src elisp
-(after! agent-shell (agent-shell-whisper-setup))
+;; config.el
+(use-package! whisper
+  :config
+  (setq whisper-model "base.en"
+        whisper-language "en"
+        whisper-return-cursor 'end))    ; leave cursor after dictated text
+
+(use-package! agent-shell-whisper
+  :after agent-shell
+  :config (agent-shell-whisper-setup))  ; installs the C-c C-v / C-c M-v keys
 #+end_src
+
+Restart Emacs (or =doom/reload=) and you're set. Pin a specific commit by
+adding =:pin "<sha>"= to the =package!= form.
 
 * Usage
 
